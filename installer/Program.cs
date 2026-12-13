@@ -1,0 +1,83 @@
+using System.Diagnostics;
+using System.Security.Principal;
+using System.Runtime.InteropServices;
+
+namespace NwtfInstaller;
+
+internal static class Program
+{
+    internal static readonly string Executable = ExecutablePath();
+    internal static bool Elevated
+    {
+        get
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            return new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator);
+        }
+    }
+
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        if (args.Length == 2 && args[0] == "--check")
+        {
+            using var output = new StreamWriter(new FileStream(args[1], FileMode.CreateNew, FileAccess.Write));
+            try
+            {
+                using var bundle = new Bundle(Executable);
+                bundle.VerifyImage(null);
+                bundle.VerifyVentoy();
+                output.WriteLine($"ISO SHA-256: {Bundle.ImageHash}");
+                output.WriteLine($"Ventoy SHA-256: {Bundle.VentoyHash}");
+                foreach (var disk in Storage.Read())
+                {
+                    output.WriteLine($"{disk.Number}: {disk.Name}, {disk.Bus}, {disk.Letters}, {disk.State}");
+                    if (disk.Problem is null && disk.HasVentoy && disk.Data is { } data)
+                    {
+                        string target = Path.Combine(data.Path, Bundle.ImageName);
+                        if (File.Exists(target))
+                            output.WriteLine(Bundle.IsOfficialImage(target) ? "  Existing PE matches." : "  Existing PE differs; no overwrite.");
+                    }
+                }
+                output.WriteLine("OK (read-only check; no disks written)");
+                return 0;
+            }
+            catch (Exception error)
+            {
+                output.WriteLine(error.Message);
+                return 1;
+            }
+        }
+
+        SetProcessDpiAwarenessContext(new IntPtr(-4));
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
+        try
+        {
+            using var bundle = new Bundle(Executable);
+            Application.Run(new SetupForm());
+            return 0;
+        }
+        catch (Exception error)
+        {
+            MessageBox.Show(error.Message, "NWTF 社区 PE v4-preview", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return 1;
+        }
+    }
+
+    internal static void RestartAsAdmin()
+    {
+        var start = new ProcessStartInfo(Executable) { UseShellExecute = true, Verb = "runas" };
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("未能启动管理员窗口。");
+    }
+
+    private static string ExecutablePath()
+    {
+        using var process = Process.GetCurrentProcess();
+        return process.MainModule!.FileName;
+    }
+
+    [DllImport("user32.dll", ExactSpelling = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetProcessDpiAwarenessContext(IntPtr awarenessContext);
+}

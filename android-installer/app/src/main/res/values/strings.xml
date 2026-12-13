@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">NWTF PE4-pre 安装器 (Beta)</string>
+    <string name="app_header_title">NWTF PE4-pre 安装器</string>
+    <string name="badge_beta">BETA</string>
+
+    <string name="nav_install">安装</string>
+    <string name="nav_verify">校验</string>
+    <string name="nav_about">关于</string>
+
+    <string name="section_iso_source">PE4-pre 镜像源</string>
+    <string name="iso_not_selected">尚未选择镜像文件</string>
+    <string name="iso_not_selected_hint">请选择本地 NWTF社区PE-v4-preview.iso（约 1.51 GiB）</string>
+    <string name="btn_pick_iso">选择本地 ISO</string>
+    <string name="btn_use_embedded_iso">使用内置镜像</string>
+
+    <string name="section_install_mode">写入目标与模式</string>
+    <string name="mode_saf">保留数据 (SAF)</string>
+    <string name="mode_otg">全新制作 (OTG)</string>
+
+    <string name="saf_desc">适用于已有 Ventoy 的 U 盘或本地目录：仅复制 NWTF社区PE-v4-preview.iso，不格式化，同名内容不同时拒绝覆盖。</string>
+    <string name="btn_saf_write">选择目标目录并写入 PE4-pre</string>
+
+    <string name="otg_desc">通过 USB OTG 底层直写 Ventoy 1.1.18 + exFAT 分区并写入 PE4-pre。此操作会清空目标 U 盘全部数据。</string>
+    <string name="label_usb_device">USB OTG 设备</string>
+    <string name="usb_no_device">未检测到 USB 大容量存储设备，请通过 OTG 转接头插入 U 盘后刷新。</string>
+    <string name="usb_permission_missing">尚未授予该设备的 USB OTG 访问权限</string>
+    <string name="btn_usb_refresh">刷新设备</string>
+    <string name="btn_usb_grant">授予 USB OTG 权限</string>
+    <string name="btn_usb_flash">清空 U 盘并制作 Ventoy 启动盘</string>
+
+    <string name="section_progress">执行进度与日志</string>
+    <string name="stage_ready">就绪</string>
+    <string name="btn_cancel">取消</string>
+    <string name="btn_copy_log">复制日志</string>
+    <string name="btn_dismiss">关闭</string>
+    <string name="log_empty">尚无操作记录。</string>
+
+    <string name="confirm_erase_title">确认清空整块 U 盘 (Beta)</string>
+    <string name="confirm_erase_hint">输入 ERASE 以确认清空该设备</string>
+    <string name="confirm_erase_positive">确认清空并写入</string>
+    <string name="confirm_erase_negative">取消</string>
+
+    <string name="section_verify_action">只读完整性自检</string>
+    <string name="verify_desc">校验内置 Ventoy 1.1.18 引导组件、当前所选 PE4-pre ISO 的 SHA-256 及 USB OTG 识别状态，不写入任何磁盘。</string>
+    <string name="btn_run_verify">运行只读自检</string>
+    <string name="section_verify_spec">PE4-pre 官方基准信息</string>
+    <string name="section_verify_report">自检报告</string>
+    <string name="btn_copy_report">复制报告</string>
+    <string name="btn_copy_sha256">复制 SHA-256</string>
+    <string name="verify_report_empty">尚未执行自检。点击上方按钮即可生成完整报告。</string>
+
+    <string name="about_beta_title">Beta 测试版说明</string>
+    <string name="about_beta_body">本应用当前处于 Beta 测试阶段，用于将 NWTF 社区 PE v4-preview 安装至 U 盘或目标目录。\n\n· 全新制作模式通过 Android USB Host (OTG) 直接操作块设备，仅支持 512 字节扇区、容量 4 GB 至 2 TB 的 U 盘。\n· 部分手机需在系统设置中手动开启“OTG 连接”；写入过程中请勿拔出 U 盘或切换供电。\n· 若 U 盘已安装 Ventoy，建议优先使用“保留数据 (SAF)”模式安全添加镜像。\n· 本应用全程离线本地运行，不联网、不收集设备信息。</string>
+    <string name="about_spec_title">镜像与组件规格</string>
+    <string name="about_boot_title">电脑端启动方式</string>
+    <string name="about_boot_body">1. 写入并校验完成后，安全拔出 U 盘并插入目标电脑或教学大屏主机。\n2. 开机时按主板启动菜单热键（常见为 F12 / F8 / Esc / Del）选择该 USB 设备。\n3. 在 Ventoy 菜单中选择 NWTF社区PE-v4-preview.iso 即可进入 PE4-pre。</string>
+    <string name="about_license_title">开源组件与版权声明</string>
+    <string name="about_license_body">· Ventoy 1.1.18 引导组件：GPL-3.0-or-later（采用官方未修改引导镜像，源码见 github.com/ventoy/Ventoy）\n· XZ for Java (org.tukaani:xz)：Public Domain\n· AndroidX / Material Components：Apache-2.0\n· 本安装包不包含 KRD、激活工具或 Windows 安装镜像。</string>
+
+    <string name="toast_copied">已复制到剪贴板</string>
+</resources>

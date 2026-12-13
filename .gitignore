@@ -1,0 +1,14 @@
+android-installer/.gradle/
+android-installer/app/build/
+android-installer/local.properties
+android-installer/signing/*.jks
+installer/bin/
+installer/obj/
+edge-profile/
+*.apk
+*.exe
+*.iso
+*.user
+*.suo
+.DS_Store
+Thumbs.db

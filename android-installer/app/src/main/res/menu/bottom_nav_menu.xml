@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/nav_install"
+        android:icon="@drawable/ic_install"
+        android:title="@string/nav_install" />
+    <item
+        android:id="@+id/nav_verify"
+        android:icon="@drawable/ic_verify"
+        android:title="@string/nav_verify" />
+    <item
+        android:id="@+id/nav_about"
+        android:icon="@drawable/ic_info"
+        android:title="@string/nav_about" />
+</menu>

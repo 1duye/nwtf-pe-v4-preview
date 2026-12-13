@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="launcher_bg">#E8F6FF</color>
+
+    <color name="brand_primary">#0B7285</color>
+    <color name="brand_primary_dark">#085463</color>
+    <color name="brand_primary_container">#D9F3F7</color>
+    <color name="brand_on_primary">#FFFFFF</color>
+    <color name="brand_on_primary_container">#063B46</color>
+
+    <color name="surface_canvas">#F5F7F9</color>
+    <color name="surface_card">#FFFFFF</color>
+    <color name="surface_subtle">#EEF2F6</color>
+    <color name="surface_code">#F1F5F8</color>
+    <color name="border_subtle">#D7DFE7</color>
+
+    <color name="text_primary">#161D24</color>
+    <color name="text_secondary">#4B5866</color>
+    <color name="text_muted">#6D7B8A</color>
+
+    <color name="beta_badge_bg">#FEF3C7</color>
+    <color name="beta_badge_stroke">#F59E0B</color>
+    <color name="beta_badge_text">#92400E</color>
+
+    <color name="status_ok_bg">#DCFCE7</color>
+    <color name="status_ok_stroke">#22C55E</color>
+    <color name="status_ok_text">#166534</color>
+
+    <color name="status_warn_bg">#FEF3C7</color>
+    <color name="status_warn_stroke">#F59E0B</color>
+    <color name="status_warn_text">#92400E</color>
+
+    <color name="status_danger">#C62828</color>
+    <color name="status_danger_bg">#FEE2E2</color>
+    <color name="status_danger_stroke">#EF4444</color>
+    <color name="status_danger_text">#991B1B</color>
+</resources>
