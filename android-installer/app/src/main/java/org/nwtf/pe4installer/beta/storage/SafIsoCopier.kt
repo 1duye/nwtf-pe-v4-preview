@@ -8,6 +8,7 @@ import org.nwtf.pe4installer.beta.core.IsoSource
 import org.nwtf.pe4installer.beta.core.Pe4Spec
 import java.io.IOException
 import java.security.MessageDigest
+import java.util.UUID
 import kotlin.coroutines.cancellation.CancellationException
 
 data class SafCopyReport(
@@ -57,15 +58,18 @@ object SafIsoCopier {
                     )
                 }
             }
-            throw IOException(
-                "目标目录已存在不同内容的 $targetFileName。为保护原有数据未覆盖，请先手动重命名或删除该文件。"
+            if (!source.isDownloaded) throw IOException(
+                "目标目录已存在不同内容的 $targetFileName。本地 ISO 不会自动覆盖，请先手动重命名或删除该文件。"
             )
         }
 
-        val targetFile = dir.createFile("application/octet-stream", targetFileName)
+        val replacing = existing != null
+        val writeName = if (replacing) ".nwtf-" + UUID.randomUUID().toString().replace("-", "") + ".partial" else targetFileName
+        val targetFile = dir.createFile("application/octet-stream", writeName)
             ?: throw IOException("无法在所选目录创建 $targetFileName，请检查剩余空间是否足够（需约 1.6 GB）。")
 
         var completed = false
+        var published = false
         try {
             onStage("正在写入 $targetFileName …")
             val md = MessageDigest.getInstance("SHA-256")
@@ -100,15 +104,30 @@ object SafIsoCopier {
                 throw IOException("写入数据 SHA-256 校验失败！预期：$expectedHash，实际：$actualHash")
             }
 
+            if (replacing) {
+                onStage("校验通过，正在替换旧版镜像…")
+                val backupName = ".nwtf-" + UUID.randomUUID().toString().replace("-", "") + ".old"
+                if (!existing!!.renameTo(backupName)) {
+                    throw IOException("无法暂存旧版镜像，原文件未替换。")
+                }
+                if (!targetFile.renameTo(targetFileName)) {
+                    existing.renameTo(targetFileName)
+                    throw IOException("无法发布新版镜像，已尝试恢复原文件。")
+                }
+                published = true
+                dir.findFile(backupName)?.delete()
+            } else {
+                published = true
+            }
             completed = true
             return SafCopyReport(
                 skippedIdentical = false,
-                targetName = targetFile.name ?: targetFileName,
+                targetName = targetFileName,
                 bytesWritten = written,
                 sha256 = actualHash
             )
         } finally {
-            if (!completed) {
+            if (!completed && !published) {
                 runCatching { targetFile.delete() }
             }
         }

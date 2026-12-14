@@ -95,7 +95,9 @@ internal sealed class SetupForm : Form
     private void UpdateSelection()
     {
         var disk = Selected;
-        details.Text = disk?.Identity ?? "尚未选择目标磁盘。";
+        details.Text = disk is null
+            ? "尚未选择目标磁盘。"
+            : disk.Identity + "\r\n安装时联网读取最新 Release，下载约 1.5 GiB 镜像并校验 SHA-256；安装器本身不内嵌 ISO。";
         install.Enabled = !busy && disk is { Problem: null };
         install.Text = !Program.Elevated ? "以管理员身份继续…" : disk?.HasVentoy == true ? "添加 v4-preview…" : "安装到此磁盘…";
     }
@@ -113,7 +115,7 @@ internal sealed class SetupForm : Form
 
         if (disk.HasVentoy)
         {
-            if (MessageBox.Show(this, disk.Identity + "\r\n\r\n添加第四代镜像，保留现有文件。", "确认目标磁盘",
+            if (MessageBox.Show(this, disk.Identity + "\r\n\r\n联网下载最新镜像。同名 NWTF 镜像会在下载并校验成功后替换，其他文件保留。", "确认目标磁盘",
                 MessageBoxButtons.OKCancel, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.OK) return;
         }
         else if (!ConfirmErase(disk)) return;

@@ -22,7 +22,7 @@ jobs:
         working-directory: android-installer
       - uses: actions/upload-artifact@v4
         with:
-          name: android-beta-lite-apk
+          name: android-beta-online-apk
           path: android-installer/app/build/outputs/apk/lite/release/*.apk
 
   windows-stub:
@@ -32,8 +32,11 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
-      - run: dotnet build installer/NwtfInstaller.csproj -c Release
+      - shell: pwsh
+        run: |
+          Invoke-WebRequest 'https://github.com/ventoy/Ventoy/releases/download/v1.1.18/ventoy-1.1.18-windows.zip' -OutFile ventoy.zip
+          .\installer\Build.ps1 -VentoyZip .\ventoy.zip -Output .\NWTF-PE-v4-preview-Setup.exe
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-installer-stub
-          path: installer/bin/Release/net472/NWTF-PE-v4-preview-Setup.exe
+          name: windows-installer-online
+          path: NWTF-PE-v4-preview-Setup.exe

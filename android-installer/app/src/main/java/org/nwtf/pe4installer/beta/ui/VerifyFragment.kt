@@ -36,11 +36,10 @@ class VerifyFragment : Fragment() {
         super.onViewCreated(view, savedInstanceState)
 
         binding.tvSpecSummary.text = buildString {
-            appendLine("镜像文件：${Pe4Spec.IMAGE_NAME}")
-            appendLine("系统版本：${Pe4Spec.IMAGE_EDITION}")
-            appendLine("准确大小：${Pe4Spec.IMAGE_SIZE} bytes (${HashUtils.formatBytes(Pe4Spec.IMAGE_SIZE)})")
+            appendLine("镜像来源：GitHub Releases 最新 PE ISO（安装时联网下载）")
+            appendLine("当前镜像：${InstallerController.state.value.isoSource?.displayName ?: "尚未下载"}")
             appendLine("内置引导：Ventoy ${Pe4Spec.VENTOY_VERSION}")
-            append("SHA-256：${Pe4Spec.IMAGE_SHA256}")
+            append("SHA-256：以 Release 随镜像发布的清单为准")
         }
 
         binding.btnRunVerify.setOnClickListener {
@@ -52,7 +51,12 @@ class VerifyFragment : Fragment() {
         }
 
         binding.btnCopyPinSha.setOnClickListener {
-            copyToClipboard("PE4-pre SHA-256", Pe4Spec.IMAGE_SHA256)
+            val sha = InstallerController.state.value.isoSource?.expectedSha256
+            if (sha == null) {
+                Toast.makeText(requireContext(), "请先下载云端镜像", Toast.LENGTH_SHORT).show()
+            } else {
+                copyToClipboard("PE4-pre SHA-256", sha)
+            }
         }
 
         binding.btnCopyReport.setOnClickListener {

@@ -26,12 +26,24 @@ internal static class Install
         try
         {
             var current = Storage.Recheck(chosen);
+            progress.Report(new("正在查询最新 PE 版本…"));
+            var latest = ReleaseClient.GetLatest();
+            string? existingTarget = current.HasVentoy && current.Data is { } existingData
+                ? Path.Combine(existingData.Path, RemoteImage.ManagedFileName)
+                : null;
+            if (existingTarget is not null && File.Exists(existingTarget))
+            {
+                progress.Report(new("正在核对目标盘上的现有镜像…"));
+                if (RemoteImage.Matches(existingTarget, latest.Size, latest.Sha256))
+                    return $"目标盘已经是 {latest.ReleaseTag} 的最新镜像，无需重复安装。\r\n{existingTarget}";
+            }
+
             using var bundle = new Bundle(Program.Executable);
-            progress.Report(new("正在校验内置 PE 镜像…", 0));
-            bundle.VerifyImage(percent => progress.Report(new("正在校验内置 PE 镜像…", percent)));
+            bundle.VerifyVentoy();
+            if (!current.HasVentoy) RejectInstallerDisk(current);
+            string cachedImage = ImageCache.Ensure(latest, (message, percent) => progress.Report(new(message, percent)));
             if (!current.HasVentoy)
             {
-                RejectInstallerDisk(current);
                 string installer = bundle.ExtractVentoy(NewWorkDirectory());
                 if (VentoyIsRunning()) throw new IOException("请先关闭其他 Ventoy 窗口，再重新安装。");
                 current = Storage.Recheck(chosen);
@@ -45,17 +57,12 @@ internal static class Install
             var data = current.Data;
             if (!current.HasVentoy || data is null || !data.HasVolumePath)
                 throw new IOException("未找到已确认的 Ventoy 数据分区；没有复制文件。");
-            string target = Path.Combine(data.Path, Bundle.ImageName);
-            string friendly = (data.Letter.Length == 1 ? data.Letter + @":\" : "磁盘 " + current.Number + " · Ventoy 数据分区 · ") + Bundle.ImageName;
-            if (File.Exists(target))
-            {
-                progress.Report(new("正在核对已有的第四代镜像…"));
-                if (Bundle.IsOfficialImage(target)) return "第四代已经在目标盘，无需重复安装。\r\n" + friendly;
-                throw new IOException("目标盘已存在不同内容的 NWTF 社区 PE v4-preview 镜像。原文件未覆盖，请先手动重命名或移走它。");
-            }
-            if (data.Free < Bundle.ImageSize) throw new IOException("Ventoy 数据分区可用容量不足。");
-            CopyImage(bundle, target, data.Path, progress);
-            return "安装完成，镜像已从目标盘读回并通过 SHA-256 校验。\r\n" + friendly;
+            string target = Path.Combine(data.Path, RemoteImage.ManagedFileName);
+            string friendly = (data.Letter.Length == 1 ? data.Letter + @":\" : "磁盘 " + current.Number + " · Ventoy 数据分区 · ") + RemoteImage.ManagedFileName;
+            if (data.Free < latest.Size) throw new IOException("Ventoy 数据分区可用容量不足。");
+            bool replaced = File.Exists(target);
+            CopyImage(cachedImage, latest, target, data.Path, progress);
+            return (replaced ? "更新完成" : "安装完成") + $"，{latest.ReleaseTag} 镜像已从目标盘读回并通过 SHA-256 校验。\r\n" + friendly;
         }
         finally
         {
@@ -63,21 +70,50 @@ internal static class Install
         }
     }
 
-    private static void CopyImage(Bundle bundle, string target, string volume, IProgress<InstallProgress> progress)
+    private static void CopyImage(string source, RemoteImage image, string target, string volume, IProgress<InstallProgress> progress)
     {
         string temporary = Path.Combine(volume, ".nwtf-" + Guid.NewGuid().ToString("N") + ".partial");
         bool created = false;
         try
         {
+            using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 1024, FileOptions.SequentialScan))
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1024 * 1024, FileOptions.SequentialScan))
             {
                 created = true;
-                bundle.WriteImage(stream, percent => progress.Report(new("正在写入第四代 PE…", percent)));
+                var buffer = new byte[1024 * 1024];
+                long done = 0;
+                int lastPercent = -1;
+                while (done < image.Size)
+                {
+                    int read = input.Read(buffer, 0, (int)Math.Min(buffer.Length, image.Size - done));
+                    if (read == 0) throw new IOException("本机镜像缓存提前结束，目标盘未替换。");
+                    stream.Write(buffer, 0, read);
+                    done += read;
+                    int percent = (int)(done * 100 / image.Size);
+                    if (percent != lastPercent)
+                    {
+                        progress.Report(new("正在写入最新 PE…", percent));
+                        lastPercent = percent;
+                    }
+                }
                 stream.Flush(flushToDisk: true);
             }
             progress.Report(new("正在从目标盘读回校验…"));
-            if (!Bundle.IsOfficialImage(temporary)) throw new IOException("目标盘读回校验失败，镜像未发布。");
-            File.Move(temporary, target);
+            if (!RemoteImage.Matches(temporary, image.Size, image.Sha256))
+                throw new IOException("目标盘读回校验失败，原镜像保持不变。");
+            if (File.Exists(target))
+            {
+                try { File.Replace(temporary, target, null, ignoreMetadataErrors: true); }
+                catch (IOException)
+                {
+                    File.Delete(target);
+                    File.Move(temporary, target);
+                }
+            }
+            else
+            {
+                File.Move(temporary, target);
+            }
             created = false;
         }
         finally

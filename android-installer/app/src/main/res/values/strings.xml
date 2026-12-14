@@ -10,9 +10,9 @@
 
     <string name="section_iso_source">PE4-pre 镜像源</string>
     <string name="iso_not_selected">尚未选择镜像文件</string>
-    <string name="iso_not_selected_hint">请选择本地 NWTF社区PE-v4-preview.iso（约 1.51 GiB）</string>
+    <string name="iso_not_selected_hint">点击“下载最新镜像”从 GitHub 获取并校验，也可选择手机里的本地 ISO</string>
     <string name="btn_pick_iso">选择本地 ISO</string>
-    <string name="btn_use_embedded_iso">使用内置镜像</string>
+    <string name="btn_download_latest_iso">下载最新镜像</string>
 
     <string name="section_install_mode">写入目标与模式</string>
     <string name="mode_saf">保留数据 (SAF)</string>

@@ -24,19 +24,23 @@ internal static class Program
             using var output = new StreamWriter(new FileStream(args[1], FileMode.CreateNew, FileAccess.Write));
             try
             {
+                var latest = ReleaseClient.GetLatest();
                 using var bundle = new Bundle(Executable);
-                bundle.VerifyImage(null);
                 bundle.VerifyVentoy();
-                output.WriteLine($"ISO SHA-256: {Bundle.ImageHash}");
+                output.WriteLine($"Latest release: {latest.ReleaseTag}");
+                output.WriteLine($"ISO: {latest.AssetName} ({latest.Size} bytes)");
+                output.WriteLine($"ISO SHA-256: {latest.Sha256}");
                 output.WriteLine($"Ventoy SHA-256: {Bundle.VentoyHash}");
                 foreach (var disk in Storage.Read())
                 {
                     output.WriteLine($"{disk.Number}: {disk.Name}, {disk.Bus}, {disk.Letters}, {disk.State}");
                     if (disk.Problem is null && disk.HasVentoy && disk.Data is { } data)
                     {
-                        string target = Path.Combine(data.Path, Bundle.ImageName);
+                        string target = Path.Combine(data.Path, RemoteImage.ManagedFileName);
                         if (File.Exists(target))
-                            output.WriteLine(Bundle.IsOfficialImage(target) ? "  Existing PE matches." : "  Existing PE differs; no overwrite.");
+                            output.WriteLine(RemoteImage.Matches(target, latest.Size, latest.Sha256)
+                                ? "  Existing PE matches latest."
+                                : "  Existing PE differs and will be replaced only during an explicit install.");
                     }
                 }
                 output.WriteLine("OK (read-only check; no disks written)");
@@ -44,7 +48,7 @@ internal static class Program
             }
             catch (Exception error)
             {
-                output.WriteLine(error.Message);
+                output.WriteLine(error.InnerException is null ? error.Message : error.Message + " " + error.InnerException.Message);
                 return 1;
             }
         }

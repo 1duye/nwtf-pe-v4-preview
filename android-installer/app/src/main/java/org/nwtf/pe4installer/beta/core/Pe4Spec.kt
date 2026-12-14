@@ -4,9 +4,6 @@ object Pe4Spec {
     const val APP_TITLE = "NWTF 社区 PE v4-preview 安卓安装器"
     const val APP_STAGE = "Beta"
     const val IMAGE_NAME = "NWTF社区PE-v4-preview.iso"
-    const val IMAGE_ASSET_NAME = "pe4-pre.iso"
-    const val IMAGE_SIZE = 1_615_976_448L
-    const val IMAGE_SHA256 = "8DBE56232C07A8B44973CDDBBB4C32EDC0705EE4AAB689CCD11C1098BFC502EC"
     const val IMAGE_EDITION = "Windows 10 21H2 x64 (PE4-pre)"
 
     const val VENTOY_VERSION = "1.1.18"

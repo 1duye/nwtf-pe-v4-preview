@@ -26,7 +26,6 @@ import org.nwtf.pe4installer.beta.R
 import org.nwtf.pe4installer.beta.core.HashUtils
 import org.nwtf.pe4installer.beta.core.InstallerController
 import org.nwtf.pe4installer.beta.core.InstallerUiState
-import org.nwtf.pe4installer.beta.core.IsoSource
 import org.nwtf.pe4installer.beta.core.Pe4Spec
 import org.nwtf.pe4installer.beta.databinding.DialogConfirmEraseBinding
 import org.nwtf.pe4installer.beta.databinding.FragmentInstallBinding
@@ -84,8 +83,8 @@ class InstallFragment : Fragment() {
             pickIsoLauncher.launch(arrayOf("*/*"))
         }
 
-        binding.btnUseEmbeddedIso.setOnClickListener {
-            InstallerController.useEmbeddedIso(requireContext())
+        binding.btnDownloadLatestIso.setOnClickListener {
+            InstallerController.downloadLatestImage(requireContext())
         }
 
         binding.toggleInstallMode.addOnButtonCheckedListener { _, checkedId, isChecked ->
@@ -166,7 +165,6 @@ class InstallFragment : Fragment() {
 
         // 1. ISO Source Card
         val iso = state.isoSource
-        val hasEmbedded = IsoSource.hasEmbeddedIso(ctx)
         if (iso == null) {
             binding.tvIsoName.text = getString(R.string.iso_not_selected)
             binding.tvIsoMeta.text = getString(R.string.iso_not_selected_hint)
@@ -175,24 +173,17 @@ class InstallFragment : Fragment() {
         } else {
             binding.tvIsoName.text = iso.displayName
             val sizeStr = HashUtils.formatBytes(iso.sizeBytes)
-            val pinDesc = when {
-                iso.isEmbedded -> "APK 内置镜像 · SHA-256 基准已锁定"
-                iso is IsoSource.External && iso.matchesOfficialPin == true -> "已校验 · 与官方 PE4-pre 完全一致"
-                iso is IsoSource.External && iso.matchesOfficialPin == false -> "外部自定义镜像 · 哈希与默认基准不同"
-                iso.sizeBytes == Pe4Spec.IMAGE_SIZE -> "大小匹配官方基准 · 写入时自动校验 SHA-256"
-                else -> "大小与官方基准 (${HashUtils.formatBytes(Pe4Spec.IMAGE_SIZE)}) 不同"
+            val pinDesc = if (iso.isDownloaded) {
+                "GitHub 最新镜像 · 已按发布清单校验 SHA-256"
+            } else {
+                "本地文件 · 写入时计算并校验完整性，不会自动比对云端版本"
             }
             binding.tvIsoMeta.text = "$sizeStr · $pinDesc"
-            binding.tvIsoBadge.text = if (iso.isEmbedded) "内置" else "本地"
+            binding.tvIsoBadge.text = if (iso.isDownloaded) "云端" else "本地"
             binding.tvIsoBadge.setTextColor(ContextCompat.getColor(ctx, R.color.brand_primary))
         }
         binding.btnPickIso.isEnabled = !busy
-        binding.btnUseEmbeddedIso.visibility = if (hasEmbedded && (iso == null || !iso.isEmbedded)) {
-            View.VISIBLE
-        } else {
-            View.GONE
-        }
-        binding.btnUseEmbeddedIso.isEnabled = !busy
+        binding.btnDownloadLatestIso.isEnabled = !busy
 
         // 2. SAF & OTG controls
         binding.btnSafWrite.isEnabled = !busy && iso != null

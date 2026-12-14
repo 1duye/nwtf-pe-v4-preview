@@ -9,7 +9,7 @@
     <AssemblyName>NWTF-PE-v4-preview-Setup</AssemblyName>
     <AssemblyTitle>NWTF 社区 PE v4-preview 安装器</AssemblyTitle>
     <Product>NWTF 社区 PE</Product>
-    <Version>4.0.0-preview.1</Version>
+    <Version>4.0.0-preview.2</Version>
     <PlatformTarget>x64</PlatformTarget>
     <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
   </PropertyGroup>

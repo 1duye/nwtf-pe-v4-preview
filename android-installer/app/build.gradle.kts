@@ -3,8 +3,6 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-val offlineAssetsDirProp = providers.gradleProperty("offlineAssetsDir").orNull
-
 android {
     namespace = "org.nwtf.pe4installer.beta"
     compileSdk = 34
@@ -14,8 +12,8 @@ android {
         applicationId = "org.nwtf.pe4installer.beta"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "4.0.0-beta.1"
+        versionCode = 2
+        versionName = "4.0.0-beta.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -57,23 +55,8 @@ android {
     productFlavors {
         create("lite") {
             dimension = "edition"
-            buildConfigField("boolean", "EMBEDDED_ISO", "false")
-            buildConfigField("String", "EDITION_LABEL", "\"Beta \u7cbe\u7b80\u7248\"")
-            buildConfigField("String", "EDITION_DESC", "\"\u5185\u7f6e Ventoy 1.1.18 \u5f15\u5bfc\uff0c\u4ece\u624b\u673a\u5b58\u50a8\u9009\u62e9 PE4-pre ISO\"")
-        }
-        create("offline") {
-            dimension = "edition"
-            buildConfigField("boolean", "EMBEDDED_ISO", "true")
-            buildConfigField("String", "EDITION_LABEL", "\"Beta \u79bb\u7ebf\u5b8c\u6574\u7248\"")
-            buildConfigField("String", "EDITION_DESC", "\"\u5185\u7f6e PE4-pre ISO \u4e0e Ventoy 1.1.18 \u5f15\u5bfc\uff0c\u5168\u7a0b\u79bb\u7ebf\"")
-        }
-    }
-
-    sourceSets {
-        getByName("offline") {
-            if (!offlineAssetsDirProp.isNullOrBlank()) {
-                assets.srcDirs(file(offlineAssetsDirProp))
-            }
+            buildConfigField("String", "EDITION_LABEL", "\"Beta \u5728\u7ebf\u7248\"")
+            buildConfigField("String", "EDITION_DESC", "\"\u5185\u7f6e Ventoy 1.1.18\uff0c\u5b89\u88c5\u65f6\u4ece GitHub \u62c9\u53d6\u5e76\u6821\u9a8c\u6700\u65b0 PE ISO\"")
         }
     }
 

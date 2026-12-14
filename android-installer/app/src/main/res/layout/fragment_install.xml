@@ -100,15 +100,14 @@
                         app:icon="@drawable/ic_folder" />
 
                     <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnUseEmbeddedIso"
+                        android:id="@+id/btnDownloadLatestIso"
                         style="@style/Widget.Material3.Button.OutlinedButton"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="8dp"
                         android:layout_weight="1"
                         android:minHeight="44dp"
-                        android:text="@string/btn_use_embedded_iso"
-                        android:visibility="gone"
+                        android:text="@string/btn_download_latest_iso"
                         app:cornerRadius="6dp"
                         app:icon="@drawable/ic_disc" />
                 </LinearLayout>

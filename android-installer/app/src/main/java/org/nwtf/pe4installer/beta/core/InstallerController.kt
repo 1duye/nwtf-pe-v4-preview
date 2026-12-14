@@ -65,9 +65,12 @@ object InstallerController {
 
     fun initialize(context: Context) {
         val appCtx = context.applicationContext
-        if (_state.value.isoSource == null && BuildConfig.EMBEDDED_ISO && IsoSource.hasEmbeddedIso(appCtx)) {
-            _state.update { it.copy(isoSource = IsoSource.Embedded()) }
-            appendLog("检测到内置镜像：${Pe4Spec.IMAGE_NAME} (${HashUtils.formatBytes(Pe4Spec.IMAGE_SIZE)})")
+        if (_state.value.isoSource == null) {
+            val cached = RemoteImageCache.cached(appCtx)
+            if (cached != null) {
+                _state.update { it.copy(isoSource = cached) }
+                appendLog("发现本机缓存的最新镜像：${cached.displayName} (${HashUtils.formatBytes(cached.sizeBytes)})")
+            }
         }
         refreshUsbDevices(appCtx)
     }
@@ -77,23 +80,35 @@ object InstallerController {
         try {
             val source = IsoSource.fromExternalUri(appCtx, uri)
             _state.update { it.copy(isoSource = source) }
-            val sizeNote = if (source.sizeBytes == Pe4Spec.IMAGE_SIZE) {
-                "大小与官方 PE4-pre 一致"
-            } else {
-                "注意：大小与官方 PE4-pre (${HashUtils.formatBytes(Pe4Spec.IMAGE_SIZE)}) 不同"
-            }
-            appendLog("已选择外部镜像：${source.displayName} (${HashUtils.formatBytes(source.sizeBytes)}，$sizeNote)")
+            appendLog("已选择外部镜像：${source.displayName} (${HashUtils.formatBytes(source.sizeBytes)})")
         } catch (e: Exception) {
             appendLog("选择镜像失败：${e.message}")
             _state.update { it.copy(task = it.task.copy(lastError = e.message)) }
         }
     }
 
-    fun useEmbeddedIso(context: Context) {
+    fun downloadLatestImage(context: Context) {
         val appCtx = context.applicationContext
-        if (IsoSource.hasEmbeddedIso(appCtx)) {
-            _state.update { it.copy(isoSource = IsoSource.Embedded()) }
-            appendLog("已切回内置镜像：${Pe4Spec.IMAGE_NAME}")
+        launchTask(appCtx, "下载最新 PE 镜像") { updateProgress ->
+            updateProgress("正在查询 GitHub 最新版本…", -1L, -1L, true)
+            val image = RemoteReleaseClient.getLatest()
+            appendLog("发现 ${image.releaseTag}：${image.assetName} (${HashUtils.formatBytes(image.size)})")
+            val source = RemoteImageCache.download(
+                context = appCtx,
+                image = image,
+                isCancelled = { cancelFlag.get() },
+                onStage = { stage ->
+                    appendLog(stage)
+                    updateProgress(stage, -1L, -1L, true)
+                },
+                onProgress = { done, total ->
+                    updateProgress("正在下载 ${image.releaseTag} 最新镜像…", done, total, false)
+                }
+            )
+            _state.update { it.copy(isoSource = source) }
+            val msg = "已下载并校验 ${image.releaseTag}：${source.displayName}（${HashUtils.formatBytes(source.sizeBytes)}）\nSHA-256：${image.sha256}"
+            appendLog("最新镜像已缓存并通过 SHA-256 校验。")
+            msg
         }
     }
 
@@ -249,7 +264,7 @@ object InstallerController {
             val iso = _state.value.isoSource
             var isoOk = false
             if (iso == null) {
-                sb.appendLine("  未选择镜像（精简版需先在“安装”页选择 NWTF社区PE-v4-preview.iso）")
+                sb.appendLine("  未选择镜像（可先在“安装”页点击“下载最新镜像”）")
             } else {
                 updateProgress("正在计算 ${iso.displayName} 的 SHA-256…", 0L, iso.sizeBytes, false)
                 val (bytes, hash) = iso.openStream(appCtx).use { stream ->
@@ -262,15 +277,13 @@ object InstallerController {
                         }
                     )
                 }
-                val matchesOfficial = bytes == Pe4Spec.IMAGE_SIZE && hash.equals(Pe4Spec.IMAGE_SHA256, ignoreCase = true)
-                isoOk = matchesOfficial
-                if (iso is IsoSource.External) {
-                    _state.update { it.copy(isoSource = iso.copy(matchesOfficialPin = matchesOfficial)) }
-                }
-                sb.appendLine("  来源：${if (iso.isEmbedded) "APK 内置" else "手机外部文件"} · ${iso.displayName}")
+                val expected = iso.expectedSha256
+                val matchesExpected = expected == null || (bytes == iso.sizeBytes && hash.equals(expected, ignoreCase = true))
+                isoOk = matchesExpected
+                sb.appendLine("  来源：${if (iso.isDownloaded) "云端下载（本机缓存）" else "手机外部文件"} · ${iso.displayName}")
                 sb.appendLine("  大小：$bytes bytes (${HashUtils.formatBytes(bytes)})")
                 sb.appendLine("  SHA-256：$hash")
-                sb.appendLine("  官方 PE4-pre 校验：${if (matchesOfficial) "完全一致 (MATCH)" else "与内置基准不同"}")
+                sb.appendLine("  完整性与发布清单校验：${if (expected == null) "本地文件（无远端基准）" else if (matchesExpected) "通过 (MATCH)" else "失败"}")
             }
             sb.appendLine()
 
@@ -292,7 +305,7 @@ object InstallerController {
             val overall = if (allVentoyOk && (iso == null || isoOk)) {
                 "OK (只读自检通过，未写入任何磁盘)"
             } else if (allVentoyOk) {
-                "完成 (Ventoy 组件正常，外部 ISO 非默认基准哈希)"
+                "完成 (Ventoy 组件正常，外部 ISO 未与云端发布清单比对)"
             } else {
                 "FAIL (检测到内置引导组件异常)"
             }
