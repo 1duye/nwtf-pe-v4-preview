@@ -1,0 +1,34 @@
+name: Publish Image Manifest
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
+        run: |
+          $release = gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --json assets | ConvertFrom-Json
+          $iso = $release.assets | Where-Object { $_.name -like '*.iso' -and $_.digest -like 'sha256:*' } | Select-Object -First 1
+          if (-not $iso) { Write-Host 'No ISO in this release; keeping the previous manifest.'; exit 0 }
+          @{
+            release = $env:RELEASE_TAG
+            name = $iso.name
+            size = $iso.size
+            sha256 = $iso.digest.Substring(7).ToUpperInvariant()
+            url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:RELEASE_TAG/$($iso.name)"
+          } | ConvertTo-Json | Set-Content latest-image.json -Encoding utf8NoBOM
+          gh release upload $env:RELEASE_TAG latest-image.json --repo $env:GITHUB_REPOSITORY --clobber
