@@ -12,8 +12,8 @@ android {
         applicationId = "org.nwtf.pe4installer.beta"
         minSdk = 26
         targetSdk = 34
-        versionCode = 2
-        versionName = "4.0.0-beta.2"
+        versionCode = 3
+        versionName = "4.0.0-beta.3"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
@@ -55,7 +55,7 @@ android {
     productFlavors {
         create("lite") {
             dimension = "edition"
-            buildConfigField("String", "EDITION_LABEL", "\"Beta \u5728\u7ebf\u7248\"")
+            buildConfigField("String", "EDITION_LABEL", "\"Beta 3 \u5728\u7ebf\u7248\"")
             buildConfigField("String", "EDITION_DESC", "\"\u5185\u7f6e Ventoy 1.1.18\uff0c\u5b89\u88c5\u65f6\u4ece GitHub \u62c9\u53d6\u5e76\u6821\u9a8c\u6700\u65b0 PE ISO\"")
         }
     }

@@ -22,13 +22,19 @@ jobs:
           RELEASE_TAG: ${{ inputs.tag || github.event.release.tag_name }}
         run: |
           $release = gh release view $env:RELEASE_TAG --repo $env:GITHUB_REPOSITORY --json assets | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Failed to read release assets.' }
           $iso = $release.assets | Where-Object { $_.name -like '*.iso' -and $_.digest -like 'sha256:*' } | Select-Object -First 1
           if (-not $iso) { Write-Host 'No ISO in this release; keeping the previous manifest.'; exit 0 }
-          @{
+          [ordered]@{
             release = $env:RELEASE_TAG
             name = $iso.name
             size = $iso.size
             sha256 = $iso.digest.Substring(7).ToUpperInvariant()
             url = "https://github.com/$env:GITHUB_REPOSITORY/releases/download/$env:RELEASE_TAG/$($iso.name)"
           } | ConvertTo-Json | Set-Content latest-image.json -Encoding utf8NoBOM
+          $digest = 'sha256:' + (Get-FileHash latest-image.json -Algorithm SHA256).Hash
+          if ($release.assets | Where-Object { $_.name -eq 'latest-image.json' -and $_.digest -eq $digest }) {
+            Write-Host 'Published manifest already matches the ISO.'
+            exit 0
+          }
           gh release upload $env:RELEASE_TAG latest-image.json --repo $env:GITHUB_REPOSITORY --clobber

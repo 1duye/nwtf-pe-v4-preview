@@ -59,7 +59,7 @@ internal static class Program
         try
         {
             using var bundle = new Bundle(Executable);
-            Application.Run(new SetupForm());
+            Application.Run(new SetupForm(args.Length == 1 && args[0] == "--local"));
             return 0;
         }
         catch (Exception error)
@@ -69,9 +69,9 @@ internal static class Program
         }
     }
 
-    internal static void RestartAsAdmin()
+    internal static void RestartAsAdmin(bool local)
     {
-        var start = new ProcessStartInfo(Executable) { UseShellExecute = true, Verb = "runas" };
+        var start = new ProcessStartInfo(Executable, local ? "--local" : "") { UseShellExecute = true, Verb = "runas" };
         using var process = Process.Start(start) ?? throw new InvalidOperationException("未能启动管理员窗口。");
     }
 

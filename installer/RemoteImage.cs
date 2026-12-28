@@ -45,6 +45,13 @@ internal static class ReleaseClient
         }
     }
 
+    // Trust only the manifest compiled into this binary when working offline.
+    internal static RemoteImage OfflineImage()
+    {
+        using var reader = new StreamReader(typeof(ReleaseClient).Assembly.GetManifestResourceStream("NWTF.image.json"));
+        return ParseManifest(reader.ReadToEnd());
+    }
+
     private static RemoteImage ParseManifest(string json)
     {
         var root = AsObject(new JavaScriptSerializer().DeserializeObject(json), "镜像清单格式错误。");
@@ -135,20 +142,14 @@ internal static class ImageCache
         string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NWTF-PE", "images");
         Directory.CreateDirectory(folder);
         string target = Path.Combine(folder, "current.iso");
-        if (File.Exists(target))
+        if (File.Exists(target) && new FileInfo(target).Length == image.Size)
         {
-            if (new FileInfo(target).Length == image.Size)
-            {
-                progress("正在校验已下载的 PE 镜像…", null);
-                if (RemoteImage.Matches(target, image.Size, image.Sha256)) return target;
-            }
-            File.Delete(target);
+            progress("正在校验已下载的 PE 镜像…", null);
+            if (RemoteImage.Matches(target, image.Size, image.Sha256)) return target;
         }
 
-        string partial = target + ".partial";
         try
         {
-            if (File.Exists(partial)) File.Delete(partial);
             progress($"正在下载 {image.ReleaseTag} 的最新镜像…", 0);
             var request = (HttpWebRequest)WebRequest.Create(image.DownloadUrl);
             request.UserAgent = "NWTF-PE-Installer/4.0";
@@ -156,40 +157,52 @@ internal static class ImageCache
             request.ReadWriteTimeout = 30000;
             using var response = request.GetResponse();
             using var input = response.GetResponseStream();
-            using var output = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1024 * 1024, FileOptions.SequentialScan);
-            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-            var buffer = new byte[1024 * 1024];
-            long done = 0;
-            int lastPercent = -1;
-            while (true)
-            {
-                int read = input.Read(buffer, 0, buffer.Length);
-                if (read == 0) break;
-                output.Write(buffer, 0, read);
-                hash.AppendData(buffer, 0, read);
-                done += read;
-                if (done > image.Size) throw new IOException("下载内容超过清单声明的镜像大小。");
-                int percent = (int)(done * 100 / image.Size);
-                if (percent != lastPercent)
-                {
-                    progress($"正在下载 {image.ReleaseTag} 的最新镜像…", percent);
-                    lastPercent = percent;
-                }
-            }
-            output.Flush(flushToDisk: true);
-            if (done != image.Size) throw new IOException("镜像下载不完整，目标盘未作修改。");
-            if (Bundle.Hex(hash.GetHashAndReset()) != image.Sha256)
-                throw new IOException("镜像 SHA-256 与最新 Release 不一致，目标盘未作修改。");
-            File.Move(partial, target);
+            StoreVerified(input, target, image, progress);
             return target;
         }
         catch (WebException error)
         {
             throw new IOException("下载最新 PE 镜像失败，请检查网络或代理后重试。", error);
         }
+    }
+
+    internal static void StoreVerified(Stream input, string target, RemoteImage image, Action<string, int?> progress)
+    {
+        string partial = target + "." + Guid.NewGuid().ToString("N") + ".partial";
+        bool pending = false;
+        try
+        {
+            using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            var buffer = new byte[1024 * 1024];
+            long done = 0;
+            int lastPercent = -1;
+            using (var output = new FileStream(partial, FileMode.CreateNew, FileAccess.Write, FileShare.None, buffer.Length, FileOptions.SequentialScan))
+            {
+                pending = true;
+                int read;
+                while ((read = input.Read(buffer, 0, buffer.Length)) != 0)
+                {
+                    done += read;
+                    if (done > image.Size) throw new IOException("下载内容超过清单声明的镜像大小。");
+                    output.Write(buffer, 0, read);
+                    hash.AppendData(buffer, 0, read);
+                    int percent = (int)(done * 100 / image.Size);
+                    if (percent == lastPercent) continue;
+                    progress($"正在下载 {image.ReleaseTag} 的最新镜像…", percent);
+                    lastPercent = percent;
+                }
+                if (done != image.Size) throw new IOException("镜像下载不完整，目标盘未作修改。");
+                if (Bundle.Hex(hash.GetHashAndReset()) != image.Sha256)
+                    throw new IOException("镜像 SHA-256 与最新 Release 不一致，目标盘未作修改。");
+                output.Flush(flushToDisk: true);
+            }
+            if (File.Exists(target)) File.Replace(partial, target, null);
+            else File.Move(partial, target);
+            pending = false;
+        }
         finally
         {
-            if (File.Exists(partial))
+            if (pending)
                 try { File.Delete(partial); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
     }

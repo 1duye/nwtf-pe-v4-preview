@@ -20,6 +20,8 @@ internal sealed class Partition
     public bool Protected { get; set; }
     public bool EfiPartition { get; set; }
     public bool EfiFile { get; set; }
+    public bool LocalWritable { get; set; }
+    public bool? Decrypted { get; set; }
 
     public bool HasVolumePath => Regex.IsMatch(Path, @"^\\\\\?\\Volume\{[0-9a-fA-F-]{36}\}\\$");
 }
@@ -39,7 +41,7 @@ internal sealed class Disk
     public Partition[] Parts { get; set; } = [];
 
     public bool IsUsb => Bus.Equals("USB", StringComparison.OrdinalIgnoreCase);
-    private bool SupportedBus => IsUsb || Bus is "SATA" or "ATA" or "NVMe" or "SAS";
+    public bool InternalBus => Bus is "SATA" or "ATA" or "NVMe" or "SAS" or "RAID" or "SCSI" or "MMC";
     public Partition? Data => Parts.FirstOrDefault(part => part.Number == 1);
     public bool HasVentoy
     {
@@ -57,7 +59,7 @@ internal sealed class Disk
 
     public string? Problem =>
         Protected || Parts.Any(part => part.Protected || part.ReadOnly) ? "系统、受保护或只读磁盘" :
-        !SupportedBus ? "不支持的磁盘类型" :
+        !IsUsb ? "请从「本机硬盘」安装" :
         string.IsNullOrWhiteSpace(DevicePath) || (string.IsNullOrWhiteSpace(Serial) && string.IsNullOrWhiteSpace(UniqueId)) ? "无法确认磁盘身份" :
         Size < 4_000_000_000 || LogicalSector is not (512 or 4096) ? "容量不足或扇区规格不支持" :
         !HasVentoy && Parts.Any(part => part.EfiPartition || part.Label.Equals("VTOYEFI", StringComparison.OrdinalIgnoreCase)) ? "已有 EFI 分区，不会清空" :
@@ -81,9 +83,12 @@ internal sealed class Disk
 
 internal static class Storage
 {
-    public static Disk[] Read()
+    public static Disk[] Read() => Read(false);
+
+    public static Disk[] Read(bool checkEncryption)
     {
-        string command = Convert.ToBase64String(Encoding.Unicode.GetBytes(Inventory));
+        string command = Convert.ToBase64String(Encoding.Unicode.GetBytes(
+            (checkEncryption ? "$checkEncryption = $true\n" : "$checkEncryption = $false\n") + Inventory));
         var start = new ProcessStartInfo(Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"))
         {
             Arguments = "-NoLogo -NoProfile -NonInteractive -EncodedCommand " + command,
@@ -125,6 +130,17 @@ internal static class Storage
         $system = Get-Partition -DriveLetter $systemLetter
         $pageFiles = @(Get-CimInstance Win32_PageFileUsage)
         $partitions = @(Get-Partition)
+        $decrypted = @{}
+        if ($checkEncryption) {
+            try {
+                $encryption = Get-CimInstance -Namespace 'root\CIMV2\Security\MicrosoftVolumeEncryption' -ClassName Win32_EncryptableVolume
+                foreach ($item in $encryption) {
+                    if ($item.DriveLetter) {
+                        $decrypted[$item.DriveLetter] = ($item.ConversionStatus -eq 0)
+                    }
+                }
+            } catch { }
+        }
         $result = @(foreach ($disk in Get-Disk | Sort-Object Number) {
             $parts = @(foreach ($part in $partitions | Where-Object DiskNumber -eq $disk.Number | Sort-Object PartitionNumber) {
                 $letter = [string]$part.DriveLetter
@@ -141,11 +157,16 @@ internal static class Storage
                 }
                 $efi = $path -and $vol.FileSystemLabel -eq 'VTOYEFI' -and [IO.File]::Exists($path + 'EFI\BOOT\BOOTX64.EFI')
                 $windows = $path -and [IO.File]::Exists($path + 'Windows\System32\config\SYSTEM')
+                $basic = ($part.GptType -eq '{ebd0a0a2-b9e5-4433-87c0-68b6b72699c7}' -or
+                    ($disk.PartitionStyle -eq 'MBR' -and ($part.MbrType -eq 7 -or $part.MbrType -eq 'IFS')))
                 [pscustomobject]@{
                     Number=[int]$part.PartitionNumber; Letter=$letter; Path=$path
                     Label=[string]$vol.FileSystemLabel; FileSystem=[string]$vol.FileSystem
                     Size=[long]$part.Size; Offset=[long]$part.Offset; Free=[long]$vol.SizeRemaining
                     ReadOnly=[bool]$part.IsReadOnly; Protected=[bool]($part.IsBoot -or $part.IsSystem -or $page -or $windows)
+                    LocalWritable=[bool]($basic -and $vol.DriveType -eq 'Fixed' -and $vol.HealthStatus -eq 'Healthy' -and
+                        -not ($disk.IsOffline -or $disk.IsReadOnly -or $disk.IsClustered -or $part.IsHidden -or $part.IsOffline -or $part.IsReadOnly))
+                    Decrypted=$decrypted[($letter + ':')]
                     EfiPartition=[bool]($part.MbrType -eq 239 -or $part.GptType -eq '{c12a7328-f81f-11d2-ba4b-00a0c93ec93b}')
                     EfiFile=[bool]$efi
                 }

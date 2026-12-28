@@ -7,13 +7,16 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>NWTF-PE-v4-preview-Setup</AssemblyName>
+    <ApplicationIcon>..\assets\NWTF.ico</ApplicationIcon>
     <AssemblyTitle>NWTF 社区 PE v4-preview 安装器</AssemblyTitle>
     <Product>NWTF 社区 PE</Product>
-    <Version>4.0.0-preview.2</Version>
+    <Version>4.0.0-preview.3</Version>
     <PlatformTarget>x64</PlatformTarget>
     <AutoGenerateBindingRedirects>false</AutoGenerateBindingRedirects>
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="..\latest-image.json" LogicalName="NWTF.image.json" />
+    <InternalsVisibleTo Include="NwtfInstaller.Tests" />
     <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
     <Reference Include="System.Web.Extensions" />

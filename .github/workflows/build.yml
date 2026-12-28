@@ -25,13 +25,15 @@ jobs:
           name: android-beta-online-apk
           path: android-installer/app/build/outputs/apk/lite/release/*.apk
 
-  windows-stub:
+  windows-installer:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '8.0.x'
+      - name: Test boot menu and deployment in isolation
+        run: dotnet run --project installer-tests/NwtfInstaller.Tests.csproj -c Release -- --offline-bcd
       - shell: pwsh
         run: |
           Invoke-WebRequest 'https://github.com/ventoy/Ventoy/releases/download/v1.1.18/ventoy-1.1.18-windows.zip' -OutFile ventoy.zip

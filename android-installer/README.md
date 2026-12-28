@@ -1,4 +1,4 @@
-# Android 安装器 (Beta)
+# Android 安装器 (Beta 3)
 
 Android 8.0+ 在线安装器（约 18 MiB），支持 **SAF 保留数据写入** 与 **USB OTG 直写 Ventoy 1.1.18**。
 

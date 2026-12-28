@@ -15,7 +15,7 @@ internal sealed class InstallProgress(string message, int? percent = null)
 
 internal static class Install
 {
-    public static string Run(Disk chosen, IProgress<InstallProgress> progress)
+    internal static string Exclusive(Func<string> operation)
     {
         if (!Program.Elevated) throw new UnauthorizedAccessException("请先以管理员身份打开安装器。");
         using var mutex = new Mutex(false, @"Global\NWTF-PE-v4-preview-Installer");
@@ -23,8 +23,14 @@ internal static class Install
         try { acquired = mutex.WaitOne(0); }
         catch (AbandonedMutexException) { acquired = true; }
         if (!acquired) throw new IOException("另一个 NWTF 安装正在运行。");
-        try
+        try { return operation(); }
+        finally { mutex.ReleaseMutex(); }
+    }
+
+    public static string Run(Disk chosen, IProgress<InstallProgress> progress) =>
+        Exclusive(() =>
         {
+            if (!chosen.IsUsb) throw new IOException("Ventoy 整盘安装仅允许 USB 设备。");
             var current = Storage.Recheck(chosen);
             progress.Report(new("正在查询最新 PE 版本…"));
             var latest = ReleaseClient.GetLatest();
@@ -63,12 +69,7 @@ internal static class Install
             bool replaced = File.Exists(target);
             CopyImage(cachedImage, latest, target, data.Path, progress);
             return (replaced ? "更新完成" : "安装完成") + $"，{latest.ReleaseTag} 镜像已从目标盘读回并通过 SHA-256 校验。\r\n" + friendly;
-        }
-        finally
-        {
-            mutex.ReleaseMutex();
-        }
-    }
+        });
 
     private static void CopyImage(string source, RemoteImage image, string target, string volume, IProgress<InstallProgress> progress)
     {
@@ -104,10 +105,17 @@ internal static class Install
             if (File.Exists(target))
             {
                 try { File.Replace(temporary, target, null, ignoreMetadataErrors: true); }
-                catch (IOException)
+                catch (IOException) when (File.Exists(temporary) && File.Exists(target))
                 {
-                    File.Delete(target);
-                    File.Move(temporary, target);
+                    string backup = temporary + ".previous";
+                    File.Move(target, backup);
+                    try { File.Move(temporary, target); }
+                    catch
+                    {
+                        if (!File.Exists(target)) File.Move(backup, target);
+                        throw;
+                    }
+                    try { File.Delete(backup); } catch (IOException) { } catch (UnauthorizedAccessException) { }
                 }
             }
             else
@@ -127,10 +135,11 @@ internal static class Install
         }
     }
 
-    private static string NewWorkDirectory()
+    internal static string NewWorkDirectory(string? parent = null)
     {
-        string path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "NWTF-PE-Setup-" + Guid.NewGuid().ToString("N"));
+        string path = Path.Combine(parent ?? Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "NWTF-PE-Setup-" + Guid.NewGuid().ToString("N"));
         var security = new DirectorySecurity();
+        security.SetOwner(new SecurityIdentifier(WellKnownSidType.BuiltinAdministratorsSid, null));
         security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
         foreach (var sid in new[] { WellKnownSidType.LocalSystemSid, WellKnownSidType.BuiltinAdministratorsSid })
             security.AddAccessRule(new FileSystemAccessRule(new SecurityIdentifier(sid, null), FileSystemRights.FullControl,
